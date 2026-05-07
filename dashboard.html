@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SmartDelivery — Live Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#080b10; --s1:#0e1219; --s2:#141822; --border:#1a2030;
+  --accent:#00e5a0; --blue:#2196f3; --orange:#ff6b35; --purple:#b066ff;
+  --red:#ff4060; --yellow:#ffca28;
+  --text:#dde3f0; --muted:#4a5568; --muted2:#2a3348;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:'Syne',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+
+/* grid bg */
+body::before{content:'';position:fixed;inset:0;
+  background-image:linear-gradient(rgba(0,229,160,.025) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(0,229,160,.025) 1px,transparent 1px);
+  background-size:48px 48px;pointer-events:none;z-index:0}
+
+/* LOADING */
+#loader{position:fixed;inset:0;background:var(--bg);z-index:9999;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.5rem;
+  transition:opacity .4s}
+#loader.hidden{opacity:0;pointer-events:none}
+.loader-ring{width:48px;height:48px;border:3px solid var(--border);border-top-color:var(--accent);
+  border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loader-text{font-family:'Space Mono',monospace;font-size:.75rem;color:var(--muted);letter-spacing:.1em}
+
+/* HEADER */
+header{position:sticky;top:0;z-index:100;background:rgba(8,11,16,.94);backdrop-filter:blur(20px);
+  border-bottom:1px solid var(--border);padding:0 1.5rem;
+  display:flex;align-items:center;justify-content:space-between;height:58px}
+.logo{display:flex;align-items:center;gap:10px;font-size:1rem;font-weight:800;letter-spacing:-.03em}
+.logo-icon{width:32px;height:32px;background:linear-gradient(135deg,var(--accent),var(--blue));
+  border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:.9rem}
+.logo em{color:var(--accent);font-style:normal}
+.hdr-right{display:flex;align-items:center;gap:1rem}
+.live-badge{display:flex;align-items:center;gap:5px;font-family:'Space Mono',monospace;
+  font-size:.65rem;color:var(--accent);background:rgba(0,229,160,.07);
+  border:1px solid rgba(0,229,160,.18);padding:3px 9px;border-radius:20px}
+.live-dot{width:5px;height:5px;border-radius:50%;background:var(--accent);animation:pulse 1.4s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.clock{font-family:'Space Mono',monospace;font-size:.7rem;color:var(--muted)}
+.refresh-btn{font-family:'Space Mono',monospace;font-size:.65rem;color:var(--muted);
+  background:var(--s2);border:1px solid var(--border);padding:3px 9px;border-radius:5px;
+  cursor:pointer;transition:all .2s}
+.refresh-btn:hover{color:var(--accent);border-color:rgba(0,229,160,.3)}
+
+/* MAIN */
+main{position:relative;z-index:1;padding:1.25rem 1.5rem;max-width:1700px;margin:0 auto}
+
+/* KPI */
+.kpi-row{display:grid;grid-template-columns:repeat(5,1fr);gap:.75rem;margin-bottom:1rem}
+.kpi{background:var(--s1);border:1px solid var(--border);border-radius:10px;
+  padding:1rem 1.25rem;position:relative;overflow:hidden;
+  animation:fadeUp .5s ease both}
+.kpi::after{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+.kpi.g::after{background:linear-gradient(90deg,var(--accent),transparent)}
+.kpi.b::after{background:linear-gradient(90deg,var(--blue),transparent)}
+.kpi.o::after{background:linear-gradient(90deg,var(--orange),transparent)}
+.kpi.p::after{background:linear-gradient(90deg,var(--purple),transparent)}
+.kpi.y::after{background:linear-gradient(90deg,var(--yellow),transparent)}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.kpi-label{font-size:.65rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:.35rem}
+.kpi-val{font-size:1.7rem;font-weight:800;letter-spacing:-.04em;line-height:1}
+.kpi.g .kpi-val{color:var(--accent)}
+.kpi.b .kpi-val{color:var(--blue)}
+.kpi.o .kpi-val{color:var(--orange)}
+.kpi.p .kpi-val{color:var(--purple)}
+.kpi.y .kpi-val{color:var(--yellow)}
+.kpi-sub{font-family:'Space Mono',monospace;font-size:.6rem;color:var(--muted);margin-top:.2rem}
+
+/* GRID LAYOUTS */
+.row2{display:grid;grid-template-columns:1fr 320px;gap:.75rem;margin-bottom:.75rem}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.75rem;margin-bottom:.75rem}
+.row2b{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-bottom:.75rem}
+
+/* PANEL */
+.panel{background:var(--s1);border:1px solid var(--border);border-radius:10px;
+  overflow:hidden;animation:fadeUp .5s ease both}
+.ph{padding:.8rem 1.25rem;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between}
+.pt{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;
+  display:flex;align-items:center;gap:7px}
+.pt .dot{width:7px;height:7px;border-radius:50%}
+.pb{font-family:'Space Mono',monospace;font-size:.6rem;color:var(--muted);
+  background:var(--s2);padding:2px 7px;border-radius:3px}
+
+/* MAP */
+.map-wrap{padding:1.25rem;height:440px}
+#mapSvg{width:100%;height:100%}
+.edge-line{stroke:#1a2535;stroke-width:1.5;fill:none}
+.route-path{fill:none;stroke-width:2.5;opacity:0;stroke-linecap:round}
+.route-path.show{opacity:.75;transition:opacity .4s}
+.nd-ring{fill:none;stroke-width:1}
+.nd-circle{cursor:pointer;transition:r .2s}
+.nd-label{font-family:'Space Mono',monospace;font-size:8.5px;fill:#4a5a70;pointer-events:none;user-select:none}
+.nd-depot-label{font-family:'Space Mono',monospace;font-size:8.5px;fill:var(--accent);font-weight:bold;pointer-events:none}
+.edge-weight{font-family:'Space Mono',monospace;font-size:7px;fill:#1e2d42;pointer-events:none}
+.v-dot{stroke:var(--bg);stroke-width:2.5}
+.path-highlight{fill:none;stroke-width:3.5;stroke-dasharray:5 4;opacity:0;stroke-linecap:round}
+.path-highlight.show{opacity:1;animation:dash 1s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-18}}
+
+/* TOOLTIP */
+.tip{position:fixed;z-index:9000;background:var(--s2);border:1px solid var(--border);
+  border-radius:7px;padding:.5rem .75rem;font-size:.7rem;pointer-events:none;
+  opacity:0;transition:opacity .12s;max-width:170px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.tip.show{opacity:1}
+.tip-name{font-weight:700;margin-bottom:3px}
+.tip-info{font-family:'Space Mono',monospace;font-size:.6rem;color:var(--muted);line-height:1.6}
+
+/* ORDERS */
+.order-list{overflow-y:auto;max-height:380px}
+.order-list::-webkit-scrollbar{width:3px}
+.order-list::-webkit-scrollbar-thumb{background:var(--border)}
+.ord-item{padding:.65rem 1.1rem;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:9px;cursor:pointer;transition:background .12s}
+.ord-item:hover{background:var(--s2)}
+.ord-item:last-child{border-bottom:none}
+.pbar{width:3px;height:32px;border-radius:2px;flex-shrink:0}
+.pbar.HIGH{background:var(--red)}
+.pbar.MEDIUM{background:var(--yellow)}
+.pbar.LOW{background:var(--accent)}
+.ord-info{flex:1;min-width:0}
+.ord-dest{font-size:.75rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ord-meta{font-family:'Space Mono',monospace;font-size:.58rem;color:var(--muted);margin-top:1px}
+.ord-right{text-align:right;flex-shrink:0}
+.ord-id{font-family:'Space Mono',monospace;font-size:.58rem;color:var(--muted)}
+.ord-w{font-size:.7rem;font-weight:700;margin-top:1px}
+.ord-w.HIGH{color:var(--red)}
+.ord-w.MEDIUM{color:var(--yellow)}
+.ord-w.LOW{color:var(--accent)}
+
+/* TSP */
+.tsp-grid{display:grid;grid-template-columns:repeat(3,1fr)}
+.tsp-col{padding:.9rem 1.1rem;border-right:1px solid var(--border);position:relative}
+.tsp-col:last-child{border-right:none}
+.tsp-col.optimal::before{content:'OPTIMAL';position:absolute;top:10px;right:8px;
+  font-family:'Space Mono',monospace;font-size:.55rem;
+  background:rgba(0,229,160,.12);color:var(--accent);
+  padding:2px 5px;border-radius:3px;border:1px solid rgba(0,229,160,.25)}
+.tsp-name{font-size:.7rem;font-weight:700;margin-bottom:.3rem;color:var(--muted)}
+.tsp-dist{font-size:1.4rem;font-weight:800;letter-spacing:-.04em;margin-bottom:.2rem}
+.tsp-route{font-family:'Space Mono',monospace;font-size:.58rem;color:var(--muted);line-height:1.6;
+  word-break:break-word}
+.tsp-saving{font-family:'Space Mono',monospace;font-size:.6rem;margin-top:.25rem}
+
+/* VEHICLES */
+.vh-item{padding:.8rem 1.1rem;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:10px}
+.vh-item:last-child{border-bottom:none}
+.vh-icon{width:34px;height:34px;border-radius:7px;display:flex;align-items:center;
+  justify-content:center;font-size:.95rem;flex-shrink:0}
+.vh-info{flex:1}
+.vh-name{font-size:.8rem;font-weight:700}
+.vh-status{font-family:'Space Mono',monospace;font-size:.6rem;margin-top:1px}
+.vh-meters{width:88px;flex-shrink:0}
+.vh-bar-label{font-family:'Space Mono',monospace;font-size:.58rem;color:var(--muted);
+  text-align:right;margin-bottom:3px}
+.vh-bar{height:4px;background:var(--border);border-radius:2px;overflow:hidden}
+.vh-fill{height:100%;border-radius:2px;transition:width 1s ease;width:0}
+
+/* ALGO BENCHMARKS */
+.algo-row{padding:.65rem 1.1rem;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between}
+.algo-row:last-child{border-bottom:none}
+.algo-name{font-size:.73rem;font-weight:600}
+.algo-cx{font-family:'Space Mono',monospace;font-size:.58rem;color:var(--muted);margin-top:1px}
+.algo-time{font-family:'Space Mono',monospace;font-size:.68rem;color:var(--accent);
+  background:rgba(0,229,160,.07);padding:2px 7px;border-radius:4px;white-space:nowrap}
+
+/* ETA */
+.eta-row{padding:.75rem 1.1rem;border-bottom:1px solid var(--border)}
+.eta-row:last-child{border-bottom:none}
+.eta-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px}
+.eta-name{font-size:.75rem;font-weight:700}
+.eta-val{font-family:'Space Mono',monospace;font-size:.75rem;font-weight:700;color:var(--blue)}
+.eta-bar{height:3px;background:var(--border);border-radius:2px;overflow:hidden;margin-bottom:3px}
+.eta-fill{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--blue),var(--accent));
+  transition:width 1.2s ease;width:0}
+.eta-sub{font-family:'Space Mono',monospace;font-size:.58rem;color:var(--muted)}
+
+/* ML WEIGHTS */
+.weight-row{padding:.6rem 1.1rem;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:10px}
+.weight-row:last-child{border-bottom:none}
+.weight-name{font-size:.7rem;font-weight:600;flex:1}
+.weight-val{font-family:'Space Mono',monospace;font-size:.68rem;color:var(--purple);
+  background:rgba(176,102,255,.08);padding:2px 7px;border-radius:4px;white-space:nowrap}
+.weight-bar{flex:1;height:3px;background:var(--border);border-radius:2px;overflow:hidden}
+.weight-fill{height:100%;border-radius:2px;background:var(--purple);transition:width .8s ease;width:0}
+
+/* DIJKSTRA PATH TABLE */
+.dijk-table{width:100%;border-collapse:collapse}
+.dijk-table th{font-family:'Space Mono',monospace;font-size:.6rem;text-transform:uppercase;
+  color:var(--muted);padding:.5rem .75rem;border-bottom:1px solid var(--border);text-align:left;font-weight:400}
+.dijk-table td{font-size:.68rem;padding:.5rem .75rem;border-bottom:1px solid var(--s2)}
+.dijk-table tr:last-child td{border-bottom:none}
+.dijk-table tr:hover td{background:var(--s2)}
+.dijk-table td:nth-child(2){font-family:'Space Mono',monospace;color:var(--accent)}
+.dijk-table td:nth-child(3){font-family:'Space Mono',monospace;font-size:.6rem;color:var(--muted)}
+.path-nodes{display:flex;flex-wrap:wrap;gap:3px;align-items:center}
+.path-node{font-family:'Space Mono',monospace;font-size:.6rem;
+  background:var(--s2);padding:1px 5px;border-radius:3px;color:var(--muted2+2)}
+.path-arrow{color:var(--muted);font-size:.55rem}
+.scroll-x{overflow-x:auto}
+.scroll-x::-webkit-scrollbar{height:3px}
+.scroll-x::-webkit-scrollbar-thumb{background:var(--border)}
+
+/* ASTAR PATH */
+.astar-path-visual{padding:1rem 1.25rem;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.path-step{display:flex;align-items:center;gap:8px}
+.path-node-big{background:var(--s2);border:1px solid var(--border);
+  padding:.35rem .75rem;border-radius:6px;font-size:.72rem;font-weight:600}
+.path-node-big.src{border-color:rgba(33,150,243,.4);color:var(--blue)}
+.path-node-big.dst{border-color:rgba(0,229,160,.4);color:var(--accent)}
+.path-arrow-big{color:var(--muted);font-size:.9rem}
+.astar-stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.75rem;padding:.75rem 1.25rem;
+  border-top:1px solid var(--border)}
+.astar-stat{text-align:center}
+.astar-stat-val{font-size:1.2rem;font-weight:800;letter-spacing:-.04em}
+.astar-stat-label{font-family:'Space Mono',monospace;font-size:.6rem;color:var(--muted);margin-top:2px}
+
+/* ERROR */
+.error-box{background:rgba(255,64,96,.08);border:1px solid rgba(255,64,96,.3);
+  border-radius:8px;padding:1.25rem;margin:1rem 0;
+  font-family:'Space Mono',monospace;font-size:.75rem;color:var(--red)}
+.error-title{font-weight:700;margin-bottom:.5rem}
+
+@media(max-width:1200px){
+  .row2{grid-template-columns:1fr}
+  .row3{grid-template-columns:1fr 1fr}
+  .kpi-row{grid-template-columns:repeat(3,1fr)}
+}
+@media(max-width:800px){
+  .row3{grid-template-columns:1fr}
+  .row2b{grid-template-columns:1fr}
+  .kpi-row{grid-template-columns:1fr 1fr}
+  .tsp-grid{grid-template-columns:1fr}
+  .tsp-col{border-right:none;border-bottom:1px solid var(--border)}
+}
+</style>
+</head>
+<body>
+
+<!-- LOADER -->
+<div id="loader">
+  <div class="loader-ring"></div>
+  <div class="loader-text">RUNNING C++ BACKEND...</div>
+</div>
+
+<!-- TOOLTIP -->
+<div class="tip" id="tip">
+  <div class="tip-name" id="tip-name"></div>
+  <div class="tip-info" id="tip-info"></div>
+</div>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🚚</div>
+    Smart<em>Delivery</em>
+  </div>
+  <div class="hdr-right">
+    <button class="refresh-btn" onclick="refresh()">↻ Re-run C++</button>
+    <div class="live-badge"><div class="live-dot"></div>LIVE · C++ BACKEND</div>
+    <div class="clock" id="clock"></div>
+  </div>
+</header>
+
+<main id="appMain" style="display:none">
+  <!-- KPI -->
+  <div class="kpi-row" id="kpiRow"></div>
+
+  <!-- MAP + ORDERS -->
+  <div class="row2">
+    <div class="panel" style="animation-delay:.1s">
+      <div class="ph">
+        <div class="pt"><div class="dot" style="background:var(--accent)"></div>Delhi NCR Road Network</div>
+        <div class="pb" id="netStats"></div>
+      </div>
+      <div class="map-wrap"><svg id="mapSvg" viewBox="0 0 700 400">
+        <defs>
+          <filter id="glow"><feGaussianBlur stdDeviation="2.5" result="b"/>
+            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        </defs>
+        <g id="gEdges"></g>
+        <g id="gRoutes"></g>
+        <g id="gPaths"></g>
+        <g id="gNodes"></g>
+        <g id="gVehicles"></g>
+      </svg></div>
+    </div>
+    <div class="panel" style="animation-delay:.15s">
+      <div class="ph">
+        <div class="pt"><div class="dot" style="background:var(--orange)"></div>Order Queue</div>
+        <div class="pb" id="orderBadge"></div>
+      </div>
+      <div class="order-list" id="orderList"></div>
+    </div>
+  </div>
+
+  <!-- TSP -->
+  <div class="panel" style="margin-bottom:.75rem;animation-delay:.2s">
+    <div class="ph">
+      <div class="pt"><div class="dot" style="background:var(--purple)"></div>TSP Algorithm Comparison</div>
+      <div class="pb" id="tspBadge"></div>
+    </div>
+    <div class="tsp-grid" id="tspGrid"></div>
+  </div>
+
+  <!-- VEHICLES + ALGO + ETA -->
+  <div class="row3">
+    <div class="panel" style="animation-delay:.25s">
+      <div class="ph">
+        <div class="pt"><div class="dot" style="background:var(--blue)"></div>Fleet Status</div>
+        <div class="pb" id="fleetBadge"></div>
+      </div>
+      <div id="fleetList"></div>
+    </div>
+    <div class="panel" style="animation-delay:.3s">
+      <div class="ph">
+        <div class="pt"><div class="dot" style="background:var(--yellow)"></div>Algorithm Benchmarks</div>
+        <div class="pb">100 runs avg</div>
+      </div>
+      <div id="algoList"></div>
+    </div>
+    <div class="panel" style="animation-delay:.35s">
+      <div class="ph">
+        <div class="pt"><div class="dot" style="background:var(--accent)"></div>ML ETA Predictions</div>
+        <div class="pb">Linear Regression</div>
+      </div>
+      <div id="etaList"></div>
+    </div>
+  </div>
+
+  <!-- DIJKSTRA + ASTAR -->
+  <div class="row2b">
+    <div class="panel" style="animation-delay:.4s">
+      <div class="ph">
+        <div class="pt"><div class="dot" style="background:var(--accent)"></div>Dijkstra — All Shortest Paths from Depot</div>
+        <div class="pb">O(E log V)</div>
+      </div>
+      <div class="scroll-x"><table class="dijk-table" id="dijkTable">
+        <thead><tr><th>Destination</th><th>Cost (km)</th><th>Path</th></tr></thead>
+        <tbody id="dijkBody"></tbody>
+      </table></div>
+    </div>
+    <div class="panel" style="animation-delay:.45s">
+      <div class="ph">
+        <div class="pt"><div class="dot" style="background:var(--blue)"></div>A* Pathfinding · CP → Faridabad</div>
+        <div class="pb">Haversine Heuristic</div>
+      </div>
+      <div id="astarSection"></div>
+    </div>
+  </div>
+
+  <!-- ML WEIGHTS -->
+  <div class="panel" style="animation-delay:.5s;margin-bottom:.75rem">
+    <div class="ph">
+      <div class="pt"><div class="dot" style="background:var(--purple)"></div>ML Model Weights (Linear Regression)</div>
+      <div class="pb" id="mseLabel"></div>
+    </div>
+    <div id="weightsList" style="display:grid;grid-template-columns:1fr 1fr"></div>
+  </div>
+
+</main>
+
+<script>
+// ── DATA + STATE ──────────────────────────────────────────────────────────────
+let D = null;
+const VCOLS = ["#00e5a0","#2196f3","#ff6b35","#b066ff"];
+const VEMOJI = ["🚛","🚐","🚗","🚚"];
+const ML_LABELS = ["Bias","Distance (km)","Traffic factor","Weather score","Time of day","Weight (kg)","Num stops"];
+
+// Map node positions (hardcoded layout for Delhi NCR)
+const NODE_POS = {
+  0:{x:340,y:230}, 1:{x:240,y:155}, 2:{x:330,y:280},
+  3:{x:100,y:210}, 4:{x:165,y:60},  5:{x:320,y:320},
+  6:{x:450,y:280}, 7:{x:555,y:195}, 8:{x:130,y:330},
+  9:{x:455,y:350}, 10:{x:195,y:310},11:{x:170,y:155}
+};
+
+// ── CLOCK ─────────────────────────────────────────────────────────────────────
+setInterval(()=>{
+  document.getElementById('clock').textContent=
+    new Date().toLocaleTimeString('en-IN',{hour12:false})
+},1000);
+
+// ── LOAD DATA ─────────────────────────────────────────────────────────────────
+async function loadData(forceRefresh=false){
+  document.getElementById('loader').classList.remove('hidden');
+  document.getElementById('appMain').style.display='none';
+  document.querySelector('.loader-text').textContent='RUNNING C++ BACKEND...';
+  try{
+    const url = forceRefresh ? '/api/refresh' : '/api/data';
+    const r = await fetch(url);
+    D = await r.json();
+    if(D.error) throw new Error(D.error);
+    render();
+    document.getElementById('loader').classList.add('hidden');
+    document.getElementById('appMain').style.display='block';
+  }catch(e){
+    document.querySelector('.loader-text').innerHTML=
+      `<span style="color:#ff4060">ERROR: ${e.message}</span><br>
+       <span style="font-size:.6rem;margin-top:.5rem;display:block">Make sure the Flask server is running:<br>python3 server.py</span>`;
+  }
+}
+
+function refresh(){ loadData(true); }
+
+// ── RENDER ALL ────────────────────────────────────────────────────────────────
+function render(){
+  renderKPI();
+  renderMap();
+  renderOrders();
+  renderTSP();
+  renderFleet();
+  renderAlgo();
+  renderETA();
+  renderDijkstra();
+  renderAStar();
+  renderWeights();
+}
+
+// ── KPI ───────────────────────────────────────────────────────────────────────
+function renderKPI(){
+  const assigned = D.orders.filter(o=>o.assigned).length;
+  const totalDist = D.vehicles.reduce((s,v)=>s+v.routeDistance,0);
+  const avgDist = totalDist / D.vehicles.filter(v=>v.orderCount>0).length;
+  const util = D.assignment.utilizationPct;
+  const avgEta = D.vehicles.filter(v=>v.eta>0).reduce((s,v)=>s+v.eta,0) /
+                 D.vehicles.filter(v=>v.eta>0).length;
+  const hkRes = D.tsp.results.find(r=>r.optimal);
+  const nnRes = D.tsp.results.find(r=>r.algorithm==='NearestNeighbor');
+  const saving = ((nnRes.cost - hkRes.cost)/nnRes.cost*100).toFixed(0);
+
+  const kpis = [
+    {cls:'g',label:'Orders Assigned',val:`${assigned}`,sub:`${D.vehicles.length} vehicles · ${D.nodes.length} nodes`},
+    {cls:'b',label:'Avg Route Distance',val:`${avgDist.toFixed(1)}<span style="font-size:1rem">km</span>`,sub:'Dijkstra + TSP optimized'},
+    {cls:'o',label:'Fleet Utilization',val:`${util.toFixed(0)}<span style="font-size:1rem">%</span>`,sub:'Greedy bin-packing'},
+    {cls:'p',label:'Avg ML ETA',val:`${avgEta.toFixed(0)}<span style="font-size:1rem">min</span>`,sub:'Linear regression model'},
+    {cls:'y',label:'TSP Savings',val:`${saving}<span style="font-size:1rem">%</span>`,sub:'HeldKarp vs NearestNeighbor'},
+  ];
+  document.getElementById('kpiRow').innerHTML = kpis.map((k,i)=>
+    `<div class="kpi ${k.cls}" style="animation-delay:${i*.05}s">
+      <div class="kpi-label">${k.label}</div>
+      <div class="kpi-val">${k.val}</div>
+      <div class="kpi-sub">${k.sub}</div>
+    </div>`
+  ).join('');
+}
+
+// ── MAP ───────────────────────────────────────────────────────────────────────
+function renderMap(){
+  document.getElementById('netStats').textContent=
+    `${D.nodes.length} nodes · ${D.edges.length} edges`;
+
+  const gEdges   = document.getElementById('gEdges');
+  const gRoutes  = document.getElementById('gRoutes');
+  const gPaths   = document.getElementById('gPaths');
+  const gNodes   = document.getElementById('gNodes');
+  const gVehicles= document.getElementById('gVehicles');
+  gEdges.innerHTML=gRoutes.innerHTML=gPaths.innerHTML=gNodes.innerHTML=gVehicles.innerHTML='';
+
+  const NS='http://www.w3.org/2000/svg';
+  function el(tag,attrs){
+    const e=document.createElementNS(NS,tag);
+    for(const[k,v] of Object.entries(attrs)) e.setAttribute(k,v);
+    return e;
+  }
+
+  // Edges
+  D.edges.forEach(e=>{
+    const a=NODE_POS[e.u],b=NODE_POS[e.v];
+    if(!a||!b) return;
+    gEdges.appendChild(el('line',{x1:a.x,y1:a.y,x2:b.x,y2:b.y,
+      stroke:'#1a2535','stroke-width':'1.5',opacity:'.6'}));
+    // weight label
+    const t=el('text',{x:(a.x+b.x)/2,y:(a.y+b.y)/2-3,
+      'text-anchor':'middle','font-family':'Space Mono,monospace',
+      'font-size':'6.5',fill:'#1e2d42'});
+    t.textContent=e.weight+'km';
+    gEdges.appendChild(t);
+  });
+
+  // Route lines per vehicle
+  const vRoutes = D.vehicles.map(v=>v.stopSequence);
+  vRoutes.forEach((stops,vi)=>{
+    if(!stops.length) return;
+    const seq=[0,...stops,0];
+    for(let i=0;i<seq.length-1;i++){
+      const a=NODE_POS[seq[i]],b=NODE_POS[seq[i+1]];
+      if(!a||!b) return;
+      const ln=el('line',{x1:a.x,y1:a.y,x2:b.x,y2:b.y,
+        stroke:VCOLS[vi],'stroke-width':'2.5',opacity:'0',
+        'stroke-linecap':'round','stroke-dasharray':'200','stroke-dashoffset':'200'});
+      ln.style.filter=`drop-shadow(0 0 3px ${VCOLS[vi]})`;
+      gRoutes.appendChild(ln);
+      setTimeout(()=>{
+        ln.style.transition='stroke-dashoffset 1s ease, opacity .3s';
+        ln.setAttribute('opacity','0.7');
+        ln.setAttribute('stroke-dashoffset','0');
+      },400+vi*200+i*100);
+    }
+  });
+
+  // A* path highlight
+  const ap = D.astar.path;
+  for(let i=0;i<ap.length-1;i++){
+    const a=NODE_POS[ap[i]],b=NODE_POS[ap[i+1]];
+    if(!a||!b) continue;
+    const ln=el('line',{x1:a.x,y1:a.y,x2:b.x,y2:b.y,
+      stroke:VCOLS[1],'stroke-width':'3','stroke-dasharray':'5 4',
+      'stroke-linecap':'round',opacity:'0'});
+    ln.style.filter=`drop-shadow(0 0 4px ${VCOLS[1]})`;
+    gPaths.appendChild(ln);
+    setTimeout(()=>{
+      ln.style.transition='opacity .4s';
+      ln.setAttribute('opacity','0.9');
+      // dash animation
+      let off=0;
+      setInterval(()=>{ off-=2; ln.setAttribute('stroke-dashoffset',off); },40);
+    },1200);
+  }
+
+  // Nodes
+  D.nodes.forEach(n=>{
+    const pos=NODE_POS[n.id]; if(!pos) return;
+    const g=document.createElementNS(NS,'g');
+    const isDepot=(n.id===0);
+
+    if(isDepot){
+      const ring=el('circle',{cx:pos.x,cy:pos.y,r:'13',fill:'none',
+        stroke:'var(--accent)','stroke-width':'1',opacity:'.3'});
+      g.appendChild(ring);
+    }
+    const c=el('circle',{cx:pos.x,cy:pos.y,r:isDepot?'7':'5',
+      fill:isDepot?'var(--accent)':'#1a2535',
+      stroke:isDepot?'var(--accent)':'#2a3f5a',
+      'stroke-width':isDepot?'2':'1.5'});
+    if(isDepot) c.style.filter='url(#glow)';
+    c.classList.add('nd-circle');
+    g.appendChild(c);
+
+    const t=document.createElementNS(NS,'text');
+    t.setAttribute('x',pos.x+8); t.setAttribute('y',pos.y+4);
+    t.setAttribute('class',isDepot?'nd-depot-label':'nd-label');
+    t.textContent=isDepot?'⬟ DEPOT': n.name.split(' ')[0];
+    g.appendChild(t);
+
+    // Tooltip
+    const tip=document.getElementById('tip');
+    g.addEventListener('mouseenter',()=>{
+      document.getElementById('tip-name').textContent=n.name;
+      const dist=D.dijkstra.distances[n.id];
+      document.getElementById('tip-info').innerHTML=
+        `ID: ${n.id}<br>Lat: ${n.lat}  Lon: ${n.lon}<br>Dist from depot: ${dist===null?'∞':dist+'km'}`;
+      tip.classList.add('show');
+    });
+    g.addEventListener('mousemove',e=>{
+      tip.style.left=(e.clientX+12)+'px';
+      tip.style.top=(e.clientY-10)+'px';
+    });
+    g.addEventListener('mouseleave',()=>tip.classList.remove('show'));
+    gNodes.appendChild(g);
+  });
+
+  // Animated vehicle dots
+  D.vehicles.forEach((v,vi)=>{
+    const stops=[0,...v.stopSequence,0];
+    if(stops.length<2) return;
+    const dot=el('circle',{cx:NODE_POS[0].x,cy:NODE_POS[0].y,r:'5',
+      fill:VCOLS[vi],stroke:'var(--bg)','stroke-width':'2'});
+    dot.style.filter=`drop-shadow(0 0 4px ${VCOLS[vi]})`;
+    gVehicles.appendChild(dot);
+    let step=0;
+    function anim(){
+      const from=NODE_POS[stops[step%stops.length]]||NODE_POS[0];
+      const to=NODE_POS[stops[(step+1)%stops.length]]||NODE_POS[0];
+      const dur=2200+vi*300; let start=null;
+      function frame(ts){
+        if(!start) start=ts;
+        const p=Math.min((ts-start)/dur,1);
+        const e=p<.5?2*p*p:-1+(4-2*p)*p;
+        dot.setAttribute('cx',from.x+(to.x-from.x)*e);
+        dot.setAttribute('cy',from.y+(to.y-from.y)*e);
+        if(p<1) requestAnimationFrame(frame);
+        else{ step++; setTimeout(anim,200); }
+      }
+      requestAnimationFrame(frame);
+    }
+    setTimeout(anim,600+vi*250);
+  });
+}
+
+// ── ORDERS ────────────────────────────────────────────────────────────────────
+function renderOrders(){
+  document.getElementById('orderBadge').textContent=`${D.orders.length} orders`;
+  const vColors={0:VCOLS[0],1:VCOLS[1],2:VCOLS[2],3:VCOLS[3]};
+  document.getElementById('orderList').innerHTML=D.orders.map((o,i)=>
+    `<div class="ord-item" style="animation:fadeUp .3s ${i*.04}s ease both">
+      <div class="pbar ${o.priority}"></div>
+      <div class="ord-info">
+        <div class="ord-dest">${o.destination}</div>
+        <div class="ord-meta">${o.assigned?`VH-0${o.vehicleId+1}`:'UNASSIGNED'} · T≤${o.timeWindow}min</div>
+      </div>
+      <div class="ord-right">
+        <div class="ord-id">#${o.id}</div>
+        <div class="ord-w ${o.priority}">${o.weight}kg</div>
+      </div>
+    </div>`
+  ).join('');
+}
+
+// ── TSP ───────────────────────────────────────────────────────────────────────
+function renderTSP(){
+  const stops=D.tsp.stops;
+  const nodeMap=Object.fromEntries(D.nodes.map(n=>[n.id,n.name]));
+  document.getElementById('tspBadge').textContent=`${stops.length} stops`;
+
+  const algoColors=['var(--orange)','var(--accent)','var(--blue)'];
+  document.getElementById('tspGrid').innerHTML=D.tsp.results.map((r,i)=>{
+    const tourNames=r.tour.map(id=>nodeMap[id]?.split(' ')[0]||id).join(' → ');
+    const isOpt=r.optimal;
+    const base=D.tsp.results.find(x=>x.algorithm==='NearestNeighbor')?.cost||r.cost;
+    const saving=isOpt?((base-r.cost)/base*100).toFixed(1):null;
+    return `<div class="tsp-col${isOpt?' optimal':''}">
+      <div class="tsp-name">${r.algorithm}</div>
+      <div class="tsp-dist" style="color:${algoColors[i]}">${r.cost.toFixed(1)}<span style="font-size:.8rem">km</span></div>
+      <div class="tsp-route">${tourNames}</div>
+      ${saving?`<div class="tsp-saving" style="color:var(--accent)">↓ ${saving}% vs NN</div>`:''}
+    </div>`;
+  }).join('');
+}
+
+// ── FLEET ─────────────────────────────────────────────────────────────────────
+function renderFleet(){
+  document.getElementById('fleetBadge').textContent=`${D.vehicles.length} vehicles`;
+  document.getElementById('fleetList').innerHTML=D.vehicles.map((v,i)=>{
+    const inTransit=v.orderCount>0;
+    const statusColor=inTransit?'var(--accent)':'var(--muted)';
+    return `<div class="vh-item">
+      <div class="vh-icon" style="background:${VCOLS[i]}18;color:${VCOLS[i]}">${VEMOJI[i]}</div>
+      <div class="vh-info">
+        <div class="vh-name">${v.name}</div>
+        <div class="vh-status" style="color:${statusColor}">${inTransit?'IN TRANSIT':'IDLE'} · ${v.orderCount} stops</div>
+      </div>
+      <div class="vh-meters">
+        <div class="vh-bar-label">${v.load.toFixed(0)}/${v.capacity.toFixed(0)}kg</div>
+        <div class="vh-bar">
+          <div class="vh-fill" style="background:${VCOLS[i]}" data-w="${v.loadPct.toFixed(0)}"></div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+  setTimeout(()=>{
+    document.querySelectorAll('.vh-fill').forEach(el=>{el.style.width=el.dataset.w+'%'});
+  },300);
+}
+
+// ── ALGO ──────────────────────────────────────────────────────────────────────
+function renderAlgo(){
+  document.getElementById('algoList').innerHTML=D.benchmarks.map(b=>{
+    const ms=b.ms<0.001?`${(b.ms*1000).toFixed(1)}μs`:b.ms<1?`${b.ms.toFixed(3)}ms`:`${b.ms.toFixed(2)}ms`;
+    return `<div class="algo-row">
+      <div>
+        <div class="algo-name">${b.name}</div>
+        <div class="algo-cx">${b.complexity}</div>
+      </div>
+      <div class="algo-time">${ms}</div>
+    </div>`;
+  }).join('');
+}
+
+// ── ETA ───────────────────────────────────────────────────────────────────────
+function renderETA(){
+  const maxEta=Math.max(...D.vehicles.filter(v=>v.eta>0).map(v=>v.eta));
+  document.getElementById('etaList').innerHTML=D.vehicles.map((v,i)=>{
+    if(!v.eta) return `<div class="eta-row">
+      <div class="eta-top"><div class="eta-name" style="color:${VCOLS[i]}">${v.name}</div>
+      <div class="eta-val" style="color:var(--muted)">IDLE</div></div>
+    </div>`;
+    const pct=(v.eta/maxEta*100).toFixed(0);
+    return `<div class="eta-row">
+      <div class="eta-top">
+        <div class="eta-name" style="color:${VCOLS[i]}">${v.name}</div>
+        <div class="eta-val">${v.eta.toFixed(0)} min</div>
+      </div>
+      <div class="eta-bar"><div class="eta-fill" data-w="${pct}" style="background:linear-gradient(90deg,${VCOLS[i]},var(--accent))"></div></div>
+      <div class="eta-sub">${v.orderCount} stops · ${v.routeDistance.toFixed(1)}km · load ${v.load.toFixed(0)}kg</div>
+    </div>`;
+  }).join('');
+  setTimeout(()=>{
+    document.querySelectorAll('.eta-fill').forEach(el=>{el.style.width=el.dataset.w+'%'});
+  },500);
+}
+
+// ── DIJKSTRA TABLE ────────────────────────────────────────────────────────────
+function renderDijkstra(){
+  const src=D.dijkstra.source;
+  document.getElementById('dijkBody').innerHTML=D.nodes
+    .filter(n=>n.id!==src)
+    .map(n=>{
+      const dist=D.dijkstra.distances[n.id];
+      const path=D.dijkstra.paths[n.id];
+      const pathHtml=path.map((id,i)=>{
+        const name=D.nodes[id]?.name.split(' ')[0]||id;
+        const isEnd=i===path.length-1;
+        return `<span class="path-node" style="${isEnd?`border:1px solid rgba(0,229,160,.3);color:var(--accent)`:''}"`+
+               `>${name}</span>${i<path.length-1?'<span class="path-arrow">→</span>':''}`;
+      }).join('');
+      return `<tr>
+        <td style="font-weight:600">${n.name}</td>
+        <td>${dist===null?'∞':dist.toFixed(1)+'km'}</td>
+        <td><div class="path-nodes">${pathHtml}</div></td>
+      </tr>`;
+    }).join('');
+}
+
+// ── ASTAR ─────────────────────────────────────────────────────────────────────
+function renderAStar(){
+  const a=D.astar;
+  const nodeMap=Object.fromEntries(D.nodes.map(n=>[n.id,n.name]));
+  const pathHtml=a.path.map((id,i)=>{
+    const isSrc=i===0,isDst=i===a.path.length-1;
+    return `<div class="path-step">
+      <div class="path-node-big${isSrc?' src':isDst?' dst':''}">${nodeMap[id]||id}</div>
+      ${i<a.path.length-1?'<div class="path-arrow-big">→</div>':''}
+    </div>`;
+  }).join('');
+
+  const nExplored=a.nodesExplored||'N/A';
+  const dijkCost=D.dijkstra.distances[a.dst];
+  document.getElementById('astarSection').innerHTML=`
+    <div class="astar-path-visual">${pathHtml}</div>
+    <div class="astar-stats">
+      <div class="astar-stat">
+        <div class="astar-stat-val" style="color:var(--blue)">${a.cost.toFixed(1)}<span style="font-size:.8rem">km</span></div>
+        <div class="astar-stat-label">A* cost</div>
+      </div>
+      <div class="astar-stat">
+        <div class="astar-stat-val" style="color:var(--accent)">${dijkCost?dijkCost.toFixed(1)+'km':'—'}</div>
+        <div class="astar-stat-label">Dijkstra cost</div>
+      </div>
+      <div class="astar-stat">
+        <div class="astar-stat-val" style="color:var(--muted)">${a.path.length}</div>
+        <div class="astar-stat-label">hops</div>
+      </div>
+    </div>`;
+}
+
+// ── ML WEIGHTS ────────────────────────────────────────────────────────────────
+function renderWeights(){
+  const w=D.mlWeights;
+  const maxAbs=Math.max(...w.map(Math.abs));
+  document.getElementById('weightsList').innerHTML=w.map((val,i)=>{
+    const pct=(Math.abs(val)/maxAbs*100).toFixed(0);
+    const col=val>0?'var(--purple)':'var(--red)';
+    return `<div class="weight-row">
+      <div class="weight-name">${ML_LABELS[i]||'w'+i}</div>
+      <div class="weight-bar"><div class="weight-fill" data-w="${pct}" style="background:${col}"></div></div>
+      <div class="weight-val" style="color:${col}">${val>0?'+':''}${val.toFixed(4)}</div>
+    </div>`;
+  }).join('');
+  setTimeout(()=>{
+    document.querySelectorAll('.weight-fill').forEach(el=>{el.style.width=el.dataset.w+'%'});
+  },600);
+}
+
+// ── BOOT ─────────────────────────────────────────────────────────────────────
+loadData();
+</script>
+</body>
+</html>
